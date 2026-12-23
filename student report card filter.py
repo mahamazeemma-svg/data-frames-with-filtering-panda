@@ -1,10 +1,11 @@
-from tarfile import data_filter
-
 import pandas as pd
+
 print("=" * 60)
-print("       Student Report Card Filter")
+print("         STUDENT REPORT CARD ANALYSER")
 print("=" * 60)
 
+# ── DATASET ──────────────────────────────────────────────────
+# 20 students, 5 subjects — realistic school marks
 data = {
     "Name": [
         "Aarav", "Priya", "Rohan", "Sneha", "Kiran",
@@ -26,22 +27,81 @@ data = {
 
 df = pd.DataFrame(data)
 
-print("\n📐 STEP 1: COMPUTING TOTAL AND AVERAGES")
-df ["Total"] = df[["Math", "Science", "English", "History", "CS"]].sum(axis=1)
-df ["Average"] = df["Total"] / 5
+# ── STEP 1 — CALCULATED COLUMNS ──────────────────────────────
+print("\n📐 STEP 1: Computing totals and averages...")
+df["Total"]   = df[["Math", "Science", "English", "History", "CS"]].sum(axis=1)
+df["Average"] = df["Total"] / 5
 
-def assign_grade(average):
-    if average >= 90:
-        return "A+"
-    elif average >= 80:
-        return "A"
-    elif average >= 70:
-        return "B"
-    elif average >= 60:
-        return "C"
-    elif average >= 50:
-        return "D"
-    else:
-        return "F"
-        print("you have failed")
+# ── STEP 2 — GRADE COLUMN ────────────────────────────────────
+def assign_grade(avg):
+    if avg >= 90: return "A+"
+    elif avg >= 80: return "A"
+    elif avg >= 70: return "B"
+    elif avg >= 60: return "C"
+    elif avg >= 50: return "D"
+    else: return "F"
+
 df["Grade"] = df["Average"].apply(assign_grade)
+
+# ── STEP 3 — PASS/FAIL ───────────────────────────────────────
+# A student PASSES only if they score >= 40 in ALL subjects
+subjects = ["Math", "Science", "English", "History", "CS"]
+df["Passed_All"] = df[subjects].min(axis=1) >= 40
+df["Status"]     = df["Passed_All"].map({True: "PASS ✅", False: "FAIL ❌"})
+
+# ── FULL REPORT ───────────────────────────────────────────────
+print("\n📋 FULL CLASS REPORT")
+print("-" * 60)
+display_cols = ["Name", "Math", "Science", "English", "History", "CS", "Average", "Grade", "Status"]
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 10)
+print(df[display_cols].to_string(index=False))
+
+# ── STEP 4 — FILTER: PASSED STUDENTS ONLY ────────────────────
+passed_df = df[df["Passed_All"] == True].copy()
+print(f"\n✅ STUDENTS WHO PASSED ALL SUBJECTS: {len(passed_df)} / {len(df)}")
+
+# ── STEP 5 — SORT BY AVERAGE (TOP 5) ─────────────────────────
+top5 = passed_df.sort_values("Average", ascending=False).head(5)
+print("\n🏆 TOP 5 STUDENTS (by Average)")
+print("-" * 45)
+print(top5[["Name", "Average", "Grade", "Status"]].to_string(index=False))
+
+# ── STEP 6 — SUBJECT STATISTICS ──────────────────────────────
+print("\n📊 SUBJECT-WISE CLASS PERFORMANCE")
+print("-" * 45)
+for subj in subjects:
+    col = df[subj]
+    pass_count = (col >= 40).sum()
+    print(f"  {subj:<10}: Avg={col.mean():.1f}  High={col.max()}  Low={col.min()}  Pass={pass_count}/20")
+
+# ── STEP 7 — GRADE DISTRIBUTION ──────────────────────────────
+print("\n📈 GRADE DISTRIBUTION")
+print("-" * 25)
+grade_counts = df["Grade"].value_counts().sort_index()
+for grade, count in grade_counts.items():
+    bar = "█" * count
+    print(f"  {grade:<3}: {bar} ({count})")
+
+# ── STEP 8 — FAILED STUDENTS BREAKDOWN ───────────────────────
+failed_df = df[df["Passed_All"] == False]
+print(f"\n❌ FAILED STUDENTS ({len(failed_df)})")
+print("-" * 45)
+for _, row in failed_df.iterrows():
+    failed_subjects = [s for s in subjects if row[s] < 40]
+    print(f"  {row['Name']:<12}: Failed in {failed_subjects}")
+
+# ── SUMMARY ──────────────────────────────────────────────────
+print("\n" + "=" * 60)
+print(f"  Class Average   : {df['Average'].mean():.1f}")
+print(f"  Highest Scorer  : {df.loc[df['Average'].idxmax(), 'Name']} ({df['Average'].max():.1f})")
+print(f"  Lowest Scorer   : {df.loc[df['Average'].idxmin(), 'Name']} ({df['Average'].min():.1f})")
+print(f"  Pass Rate       : {len(passed_df)}/{len(df)} ({len(passed_df)/len(df)*100:.0f}%)")
+print("=" * 60)
+
+# ── CHALLENGE ─────────────────────────────────────────────────
+print("\n💡 CHALLENGE: Try these on your own...")
+print("  1. Which subject has the most failures?")
+print("  2. Find all students with A+ in at least one subject.")
+print("  3. What is the average score of only the students who passed?")
+print()
